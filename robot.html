@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shaxmat pazl</title>
+<meta name="claude:search" content="Shaxmat pazllari: 1 va 2 yurishda mot qilish. Doskada donani bosib, keyin katakni bosasiz. Chess mate puzzles in Uzbek.">
+<style>
+body{margin:0;background:#1f2428;color:#eee;font:16px system-ui,sans-serif;text-align:center;padding:12px}
+#d{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:min(96vw,440px);aspect-ratio:1;margin:12px auto}
+#d button{border:0;padding:0;background:#f0d9b5;color:#111;font:min(9.5vw,44px)/1 "Segoe UI Symbol",serif;min-width:0;min-height:0}
+#d button.q{background:#b58863}#d button.s{background:#7fb069}#d button.l{box-shadow:inset 0 0 0 3px #e8c33a}
+.w{-webkit-text-stroke:1px #000;color:#fff!important}
+select{padding:9px;border-radius:8px;font-size:15px}
+.b button{padding:10px 16px;margin:4px;border:0;border-radius:8px;background:#3b82f6;color:#fff;font-size:15px}
+</style></head><body>
+<h2>&#9822;&#65038; Shaxmat pazl</h2><div id="t"></div><div id="d"></div><div id="m" role="status"></div>
+<div class="b"><button id="mp">Pazl</button><button id="mr">Robot</button><select id="lv"><option value="1">Oson</option><option value="2" selected>O'rta</option><option value="3">Qiyin</option></select></div>
+<div class="b"><button id="r">Qaytadan</button><button id="h">Yordam</button><button id="n">Keyingisi</button></div>
+<script>
+const N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],D=[[1,1],[1,-1],[-1,1],[-1,-1]],O=[[1,0],[-1,0],[0,1],[0,-1]];
+const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8,isW=p=>p===p.toUpperCase();
+function parse(f){const[p,s]=f.split(' ');return{b:p.split('/').map(r=>r.replace(/\d/g,d=>'.'.repeat(+d)).split('')),w:s==='w'}}
+function targets(b,r,c){const p=b[r][c],w=isW(p),t=p.toLowerCase(),out=[];
+const add=(y,x)=>{if(on(y,x)&&(b[y][x]==='.'||isW(b[y][x])!==w))out.push([y,x])};
+if(t==='p'){const d=w?-1:1;if(on(r+d,c)&&b[r+d][c]==='.'){out.push([r+d,c]);if(r===(w?6:1)&&b[r+2*d][c]==='.')out.push([r+2*d,c])}
+for(const x of[c-1,c+1])if(on(r+d,x)&&b[r+d][x]!=='.'&&isW(b[r+d][x])!==w)out.push([r+d,x])}
+else if(t==='n')N.forEach(([y,x])=>add(r+y,c+x));
+else if(t==='k')D.concat(O).forEach(([y,x])=>add(r+y,c+x));
+else(t==='b'?D:t==='r'?O:D.concat(O)).forEach(([y,x])=>{let i=r+y,j=c+x;while(on(i,j)){add(i,j);if(b[i][j]!=='.')break;i+=y;j+=x}});
+return out}
+function inCheck(b,w){let kr,kc;b.forEach((row,r)=>row.forEach((p,c)=>{if(p===(w?'K':'k')){kr=r;kc=c}}));
+return b.some((row,r)=>row.some((p,c)=>p!=='.'&&isW(p)!==w&&targets(b,r,c).some(([y,x])=>y===kr&&x===kc)))}
+function apply(s,[r,c,y,x]){const b=s.b.map(a=>a.slice());let p=b[r][c],ep=null,cr=s.c||'';const t=p.toLowerCase();
+if(t==='p'){if(x!==c&&b[y][x]==='.')b[r][x]='.';if(Math.abs(y-r)===2)ep=[(r+y)/2,c]}
+if(t==='k'&&Math.abs(x-c)===2){const f=x>c?7:0;b[r][(c+x)/2]=b[r][f];b[r][f]='.'}
+if(cr)for(const[k,i,j]of[['K',7,7],['Q',7,0],['k',0,7],['q',0,0]])if((r===i&&c===j)||(y===i&&x===j)||(r===i&&c===4))cr=cr.replace(k,'');
+if(p==='P'&&y===0)p='Q';if(p==='p'&&y===7)p='q';b[y][x]=p;b[r][c]='.';return{b,w:!s.w,c:cr,e:ep}}
+function legal(s){const out=[];s.b.forEach((row,r)=>row.forEach((p,c)=>{if(p!=='.'&&isW(p)===s.w)targets(s.b,r,c).forEach(([y,x])=>{const m=[r,c,y,x];if(!inCheck(apply(s,m).b,s.w))out.push(m)})}));
+if(s.e){const[y,x]=s.e,r=y+(s.w?1:-1);for(const c of[x-1,x+1])if(on(r,c)&&s.b[r][c]===(s.w?'P':'p')){const m=[r,c,y,x];if(!inCheck(apply(s,m).b,s.w))out.push(m)}}
+if(s.c){const r=s.w?7:0,b=s.b,safe=c=>{const a=b.map(q=>q.slice());a[r][4]='.';a[r][c]=s.w?'K':'k';return!inCheck(a,s.w)};
+for(const[k,f,empty,path]of[['K',7,[5,6],[4,5,6]],['Q',0,[1,2,3],[4,3,2]]])
+if(s.c.includes(s.w?k:k.toLowerCase())&&b[r][4]===(s.w?'K':'k')&&b[r][f]===(s.w?'R':'r')&&empty.every(c=>b[r][c]==='.')&&path.every(safe))out.push([r,4,r,path[2]])}
+return out}
+const isMate=s=>inCheck(s.b,s.w)&&!legal(s).length;
+/* side to move mates within n moves */
+function canMate(s,n){return legal(s).some(m=>forces(apply(s,m),n))}
+function forces(s,n){const r=legal(s);if(!r.length)return inCheck(s.b,s.w);if(n<=1)return false;return r.every(m=>canMate(apply(s,m),n-1))}
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+function score(s){let v=0;s.b.forEach((row,r)=>row.forEach((p,c)=>{if(p==='.')return;const w=isW(p),t=p.toLowerCase();let a=V[t];const mid=7-Math.abs(3.5-r)-Math.abs(3.5-c);
+if(t==='p')a+=(w?6-r:r-1)*6+mid*2;else if(t==='n'||t==='b')a+=mid*6;else if(t==='k')a-=mid*4;v+=w===s.w?a:-a}));return v}
+const order=(s,ms)=>{const k=m=>{const q=s.b[m[2]][m[3]];return q==='.'?0:10*V[q.toLowerCase()]-V[s.b[m[0]][m[1]].toLowerCase()]+1};return ms.sort((a,b)=>k(b)-k(a))};
+function search(s,d,a,b,q){let ms;if(d<=0){const v=score(s);if(q<=0||v>=b)return v;if(v>a)a=v;ms=legal(s).filter(m=>s.b[m[2]][m[3]]!=='.')}else{ms=legal(s);if(!ms.length)return inCheck(s.b,s.w)?-100000-d:0}
+for(const m of order(s,ms)){const v=-search(apply(s,m),d-1,-b,-a,d<=0?q-1:q);if(v>=b)return v;if(v>a)a=v}return a}
+function best(s,level){const ms=legal(s);if(level===1&&Math.random()<.35)return ms[Math.random()*ms.length|0];
+let top=-1e9,res=[];for(const m of order(s,ms)){const v=-search(apply(s,m),level-1,-1e9,-top+1,level>1?2:0)+Math.random();if(v>top){top=v;res=m}}return res}
+const MORE=[["8/6r1/p6k/2p3p1/p7/6K1/2B1R3/8 w",1],["7k/8/7N/7p/8/6Q1/2K5/8 w",1],["6Q1/pQ6/2p2k2/p3r3/8/8/1K5Q/8 w",1],["n7/1R6/kB2Q3/1q6/1p6/8/6K1/5R2 w",1],["5Q2/1Q6/2b3k1/1q2r1p1/8/8/2PK4/8 w",1],["2R5/q3k3/bpR2p1Q/7r/8/8/K7/N7 w",1],["8/4R3/3Np2k/8/7K/8/4R3/8 w",1],["2R5/1p4k1/5p2/2b3P1/2Qp4/6RK/8/8 w",1],["k7/p7/8/6pN/8/1K1P3Q/Q7/8 w",1],["1R6/5p1b/k6p/8/3p2Q1/8/B7/2K4Q w",1],["7k/2p2P2/8/1R6/8/8/2B5/5K2 w",1],["1q5k/1R5p/8/2K5/5p2/6R1/8/8 w",1],["5k2/4p3/3P4/1K6/8/8/6Q1/6R1 w",1],["6k1/4R3/8/8/1r1R4/8/7B/K7 w",1],["4kB2/1B5R/8/p7/p6p/8/5K2/2R5 w",1],["7B/k7/8/5KP1/4R2p/8/1Q6/8 w",1],["Q7/2k5/8/1bn2p2/b6Q/8/8/1K6 w",1],["1r3k2/8/3R1qQ1/8/K4N2/8/4Q3/8 w",1],["1n5R/1k1pn3/3Q4/3b4/1K6/2B5/5B2/8 w",1],["2k5/3R4/p2rQ3/5K2/P6p/8/3N4/8 w",1],["7r/8/5k1p/8/3R4/1Q1P4/1K2Q3/8 w",2],["5k2/p2Rp3/2Q4p/4K3/8/8/8/6B1 w",2],["8/5N1k/8/8/b4Q2/Q7/K7/8 w",2],["8/8/2BkP3/K2p1Q2/3p4/8/2R5/8 w",2],["8/1Q6/1Rp3k1/6p1/5p2/5K2/8/8 w",2],["6n1/2p2k2/1p2p3/6R1/6p1/8/K2P3Q/8 w",2],["3n2k1/p1p5/pn3Q2/8/8/2R5/3K4/8 w",2],["4B3/8/5kb1/4q2Q/8/8/K2R4/5N2 w",2],["1k6/8/1p1R4/7n/4p1K1/8/3R4/1R6 w",2],["8/6R1/1k6/4K3/2pN4/7R/3R4/8 w",2],["8/k4q1b/8/1R3p2/8/8/6K1/5R2 w",2],["8/2r4k/4Q3/8/2R4K/5R2/8/7B w",2],["8/2r1kP2/8/3K4/1p6/8/5R2/8 w",2],["7k/8/3p2P1/2N2KQ1/8/8/8/8 w",2],["8/k3p2r/3p4/3N4/q1Q5/6K1/8/8 w",2],["2b5/3k2p1/1pR5/8/8/4Q3/2K5/8 w",2],["R5Q1/1nk4q/2b2p2/8/1p6/8/1KR5/3R4 w",2],["r7/R7/1k2BQr1/3P4/p7/2K5/8/8 w",2],["2k5/4R3/3RP3/8/p6K/8/8/8 w",2],["7k/6p1/8/p7/1R4q1/8/8/1B3K2 w",2],["4RR2/8/7k/8/2p5/3R4/8/1K6 w",2],["3n4/4k3/8/5K1p/3R4/8/3R4/8 w",2],["k1n5/p3N3/2R5/6Q1/8/1K6/R7/8 w",2],["2R5/3p2B1/3k4/4Rb2/8/8/1K6/8 w",2],["8/k3pN2/8/3RQ3/6N1/8/1K6/8 w",2],["8/2p5/k1P5/7B/8/7K/4P3/1Q6 w",2],["7k/3p4/8/7b/2R5/6P1/8/5K1R w",2],["8/k2b1p2/8/2K2B1r/N7/8/RR6/8 w",2],["8/k7/p7/1P2Q3/7P/6K1/8/1R6 w",2],["8/3pk3/2R3p1/4p3/6p1/8/3R4/1K3Q2 w",2]];
+const P=[['6k1/5ppp/8/8/8/8/5PPP/R5K1 w',1],['r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w',1],['rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b',1],['6rk/6pp/8/6N1/8/8/8/7K w',1],['7k/R7/1R6/8/8/8/8/6K1 w',1],['k7/8/1K6/8/8/8/8/7Q w',1],['2r3k1/5ppp/8/8/8/8/4QPPP/4R1K1 w',2],['r6k/6pp/7N/8/8/1Q6/8/7K w',2],['7k/8/8/8/8/8/R7/1R4K1 w',2],['kbK5/pp6/1P6/8/8/8/8/R7 w',2]];
+const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},$=i=>document.getElementById(i);
+let robot=false,hist={},half=0,i=0,s,left,sel=null,last=null,done=false,busy=false,timer;
+P.push(...MORE);
+try{i=(+localStorage.getItem('pazl')||0)%P.length}catch(e){}
+function load(){clearTimeout(timer);$('lv').hidden=!robot;$('h').hidden=robot;$('n').hidden=robot;
+if(robot){s=Object.assign(parse('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w'),{c:'KQkq'});sel=last=null;done=busy=false;hist={};half=0;
+$('t').textContent='Robotga qarshi: siz oqlar bilan';$('m').textContent='';draw();return}
+try{localStorage.setItem('pazl',i)}catch(e){}
+s=parse(P[i][0]);left=P[i][1];sel=last=null;done=busy=false;
+$('t').textContent=`${i+1}/${P.length} · ${s.w?'Oqlar':'Qoralar'} yuradi, ${left} yurishda mot qiling`;$('m').textContent='';draw()}
+function draw(){const d=$('d');d.innerHTML='';const flip=!robot&&!parse(P[i][0]).w;
+for(let k=0;k<64;k++){const n=flip?63-k:k,r=n>>3,c=n%8,p=s.b[r][c],e=document.createElement('button');
+if((r+c)%2)e.className='q';if(sel&&sel[0]===r&&sel[1]===c)e.className='s';
+if(last&&((last[0]===r&&last[1]===c)||(last[2]===r&&last[3]===c)))e.classList.add('l');
+if(p!=='.'){const x=document.createElement('span');x.textContent=G[p.toLowerCase()]+'\uFE0E';if(isW(p))x.className='w';e.appendChild(x)}
+e.setAttribute('aria-label','abcdefgh'[c]+(8-r)+(p==='.'?'':' '+p));e.onclick=()=>tap(r,c);d.appendChild(e)}}
+function tap(r,c){if(done||busy)return;const p=s.b[r][c];
+if(p!=='.'&&isW(p)===s.w){sel=[r,c];draw();return}
+if(!sel)return;
+const m=legal(s).find(m=>m[0]===sel[0]&&m[1]===sel[1]&&m[2]===r&&m[3]===c);sel=null;
+if(!m){draw();return}
+if(robot){move(m);if(!done){busy=true;$('m').textContent="Robot o'ylayapti...";timer=setTimeout(()=>{busy=false;$('m').textContent='';move(best(s,+$('lv').value))},250)}return}
+const t=apply(s,m);
+if(!forces(t,left)){$('m').textContent="Noto'g'ri, yana urinib ko'ring.";draw();return}
+s=t;last=m;draw();
+if(isMate(s)){done=true;$('m').textContent='Mot! Barakalla!';return}
+left--;busy=true;$('m').textContent="To'g'ri!";
+timer=setTimeout(()=>{const a=legal(s),x=a.find(m=>!forces(apply(s,m),1))||a[0];s=apply(s,x);last=x;busy=false;draw()},600)}
+function move(m){const q=s.b[m[0]][m[1]];half=(q.toLowerCase()==='p'||s.b[m[2]][m[3]]!=='.')?0:half+1;s=apply(s,m);last=m;draw();
+const key=JSON.stringify(s);hist[key]=(hist[key]||0)+1;const rest=s.b.flat().filter(p=>!'.Kk'.includes(p)).join('').toLowerCase();
+let text='';if(!legal(s).length)text=inCheck(s.b,s.w)?(s.w?'Mot! Robot yutdi.':'Mot! Siz yutdingiz!'):'Pat. Durang.';
+else if(rest===''||rest==='b'||rest==='n'||hist[key]>2||half>=100)text='Durang.';else if(inCheck(s.b,s.w))$('m').textContent='Shox!';
+if(text){done=true;$('m').textContent=text}}
+$('mp').onclick=()=>{robot=false;load()};$('mr').onclick=()=>{robot=true;load()};
+$('r').onclick=load;$('n').onclick=()=>{i=(i+1)%P.length;load()};
+$('h').onclick=()=>{if(done||busy)return;const m=legal(s).find(m=>forces(apply(s,m),left));if(m){sel=[m[0],m[1]];$('m').textContent='Belgilangan donani yuring.';draw()}};
+load();
+</script></body></html>

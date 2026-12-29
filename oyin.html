@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shaxmat</title>
+<meta name="claude:search" content="Shaxmat: robotga qarshi soatli o'yin va mot pazllari. Rang, vaqt va darajani tanlab, donani va katakni bosib o'ynaladi. Chess vs computer in Uzbek.">
+<style>
+body{margin:0 auto;max-width:460px;background:#1f2428;color:#eee;font:15px system-ui,sans-serif;text-align:center;padding:8px}
+[hidden]{display:none!important}
+.bar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.bar button,select{padding:9px 12px;border:0;border-radius:8px;font-size:14px}
+.bar button{background:#3b82f6;color:#fff}select{background:#eee;color:#111}
+.c{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;background:#2d343a;margin:4px 0}
+.c b{font:700 22px monospace}.c.a{background:#3f7d46}
+#d{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1}
+#d button{position:relative;border:0;padding:0;margin:0;background:#f0d9b5;font:min(10vw,46px)/1 "Segoe UI Symbol","Noto Sans Symbols2",serif;min-width:0;min-height:0;overflow:hidden}
+#d button.q{background:#b58863}#d button.l{background:#cdd26a}#d button.q.l{background:#aaa23a}#d button.s{background:#7fb069}
+#d button.ch{background:#e5533d}
+#d button.o::after{content:"";position:absolute;left:37%;top:37%;width:26%;height:26%;border-radius:50%;background:#0005}
+#d button.x{box-shadow:inset 0 0 0 4px #0006}
+.w{color:#fff;-webkit-text-stroke:1.2px #222}.k{color:#111}
+#pr button{font-size:34px;background:#eee;color:#111}
+#log{max-height:54px;overflow:auto;color:#aab;font-size:13px}
+#m{min-height:22px;font-weight:600;margin:4px 0}
+</style></head><body>
+<div class="bar"><button id="mr">Robot bilan</button><button id="mp">Pazllar</button></div>
+<div class="bar g"><select id="col" aria-label="Rang"><option value="w">Oq</option><option value="b">Qora</option><option value="r">Tasodifiy</option></select>
+<select id="tm" aria-label="Vaqt"><option value="0+0">Soatsiz</option><option value="3+2">3 daq +2</option><option value="5+0">5 daq</option><option value="10+0" selected>10 daq</option><option value="15+10">15 daq +10</option></select>
+<select id="lv" aria-label="Daraja"><option value="1">Oson</option><option value="2" selected>O'rta</option><option value="3">Qiyin</option></select>
+<button id="new">Boshlash</button></div>
+<div id="t"></div><div class="c" id="top"><span></span><b></b></div><div id="d"></div><div class="c" id="bot"><span></span><b></b></div>
+<div id="m" role="status"></div><div class="bar" id="pr" hidden></div>
+<div class="bar g"><button id="un">Qaytarish</button><button id="rs">Taslim</button></div>
+<div class="bar z"><button id="r">Qaytadan</button><button id="h">Yordam</button><button id="n">Keyingisi</button></div>
+<div id="log" class="g"></div>
+<script>
+const N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],D=[[1,1],[1,-1],[-1,1],[-1,-1]],O=[[1,0],[-1,0],[0,1],[0,-1]];
+const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8,isW=p=>p===p.toUpperCase();
+function parse(f){const[p,s]=f.split(' ');return{b:p.split('/').map(r=>r.replace(/\d/g,d=>'.'.repeat(+d)).split('')),w:s==='w'}}
+function targets(b,r,c){const p=b[r][c],w=isW(p),t=p.toLowerCase(),out=[];
+const add=(y,x)=>{if(on(y,x)&&(b[y][x]==='.'||isW(b[y][x])!==w))out.push([y,x])};
+if(t==='p'){const d=w?-1:1;if(on(r+d,c)&&b[r+d][c]==='.'){out.push([r+d,c]);if(r===(w?6:1)&&b[r+2*d][c]==='.')out.push([r+2*d,c])}
+for(const x of[c-1,c+1])if(on(r+d,x)&&b[r+d][x]!=='.'&&isW(b[r+d][x])!==w)out.push([r+d,x])}
+else if(t==='n')N.forEach(([y,x])=>add(r+y,c+x));
+else if(t==='k')D.concat(O).forEach(([y,x])=>add(r+y,c+x));
+else(t==='b'?D:t==='r'?O:D.concat(O)).forEach(([y,x])=>{let i=r+y,j=c+x;while(on(i,j)){add(i,j);if(b[i][j]!=='.')break;i+=y;j+=x}});
+return out}
+function inCheck(b,w){let kr,kc;b.forEach((row,r)=>row.forEach((p,c)=>{if(p===(w?'K':'k')){kr=r;kc=c}}));
+return b.some((row,r)=>row.some((p,c)=>p!=='.'&&isW(p)!==w&&targets(b,r,c).some(([y,x])=>y===kr&&x===kc)))}
+function apply(s,[r,c,y,x,pr]){const b=s.b.map(a=>a.slice());let p=b[r][c],ep=null,cr=s.c||'';const t=p.toLowerCase();
+if(t==='p'){if(x!==c&&b[y][x]==='.')b[r][x]='.';if(Math.abs(y-r)===2)ep=[(r+y)/2,c]}
+if(t==='k'&&Math.abs(x-c)===2){const f=x>c?7:0;b[r][(c+x)/2]=b[r][f];b[r][f]='.'}
+if(cr)for(const[k,i,j]of[['K',7,7],['Q',7,0],['k',0,7],['q',0,0]])if((r===i&&c===j)||(y===i&&x===j)||(r===i&&c===4))cr=cr.replace(k,'');
+if(t==='p'&&(y===0||y===7)){const n=pr||'q';p=p==='P'?n.toUpperCase():n}b[y][x]=p;b[r][c]='.';return{b,w:!s.w,c:cr,e:ep}}
+function legal(s,all){const out=[];s.b.forEach((row,r)=>row.forEach((p,c)=>{if(p!=='.'&&isW(p)===s.w)targets(s.b,r,c).forEach(([y,x])=>{const m=[r,c,y,x];if(!inCheck(apply(s,m).b,s.w))out.push(m)})}));
+if(s.e){const[y,x]=s.e,r=y+(s.w?1:-1);for(const c of[x-1,x+1])if(on(r,c)&&s.b[r][c]===(s.w?'P':'p')){const m=[r,c,y,x];if(!inCheck(apply(s,m).b,s.w))out.push(m)}}
+if(s.c){const r=s.w?7:0,b=s.b,safe=c=>{const a=b.map(q=>q.slice());a[r][4]='.';a[r][c]=s.w?'K':'k';return!inCheck(a,s.w)};
+for(const[k,f,empty,path]of[['K',7,[5,6],[4,5,6]],['Q',0,[1,2,3],[4,3,2]]])
+if(s.c.includes(s.w?k:k.toLowerCase())&&b[r][4]===(s.w?'K':'k')&&b[r][f]===(s.w?'R':'r')&&empty.every(c=>b[r][c]==='.')&&path.every(safe))out.push([r,4,r,path[2]])}
+if(all)return out.flatMap(m=>s.b[m[0]][m[1]].toLowerCase()==='p'&&(m[2]===0||m[2]===7)?['q','r','b','n'].map(p=>[...m,p]):[m]);
+return out}
+const isMate=s=>inCheck(s.b,s.w)&&!legal(s).length;
+/* side to move mates within n moves */
+function canMate(s,n){return legal(s).some(m=>forces(apply(s,m),n))}
+function forces(s,n){const r=legal(s);if(!r.length)return inCheck(s.b,s.w);if(n<=1)return false;return r.every(m=>canMate(apply(s,m),n-1))}
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+function score(s){let v=0;s.b.forEach((row,r)=>row.forEach((p,c)=>{if(p==='.')return;const w=isW(p),t=p.toLowerCase();let a=V[t];const mid=7-Math.abs(3.5-r)-Math.abs(3.5-c);
+if(t==='p')a+=(w?6-r:r-1)*6+mid*2;else if(t==='n'||t==='b')a+=mid*6;else if(t==='k')a-=mid*4;v+=w===s.w?a:-a}));return v}
+const order=(s,ms)=>{const k=m=>{const q=s.b[m[2]][m[3]];return q==='.'?0:10*V[q.toLowerCase()]-V[s.b[m[0]][m[1]].toLowerCase()]+1};return ms.sort((a,b)=>k(b)-k(a))};
+function search(s,d,a,b,q){let ms;if(d<=0){const v=score(s);if(q<=0||v>=b)return v;if(v>a)a=v;ms=legal(s).filter(m=>s.b[m[2]][m[3]]!=='.')}else{ms=legal(s);if(!ms.length)return inCheck(s.b,s.w)?-100000-d:0}
+for(const m of order(s,ms)){const v=-search(apply(s,m),d-1,-b,-a,d<=0?q-1:q);if(v>=b)return v;if(v>a)a=v}return a}
+function best(s,level){const ms=legal(s);if(level===1&&Math.random()<.35)return ms[Math.random()*ms.length|0];
+let top=-1e9,res=[];for(const m of order(s,ms)){const v=-search(apply(s,m),level-1,-1e9,-top+1,level>1?2:0)+Math.random();if(v>top){top=v;res=m}}return res}
+const P=[['6k1/5ppp/8/8/8/8/5PPP/R5K1 w',1],['r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w',1],['rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b',1],['6rk/6pp/8/6N1/8/8/8/7K w',1],['7k/R7/1R6/8/8/8/8/6K1 w',1],['k7/8/1K6/8/8/8/8/7Q w',1],['2r3k1/5ppp/8/8/8/8/4QPPP/4R1K1 w',2],['r6k/6pp/7N/8/8/1Q6/8/7K w',2],['7k/8/8/8/8/8/R7/1R4K1 w',2],['kbK5/pp6/1P6/8/8/8/8/R7 w',2]];
+P.push(...[["8/6r1/p6k/2p3p1/p7/6K1/2B1R3/8 w",1],["7k/8/7N/7p/8/6Q1/2K5/8 w",1],["6Q1/pQ6/2p2k2/p3r3/8/8/1K5Q/8 w",1],["n7/1R6/kB2Q3/1q6/1p6/8/6K1/5R2 w",1],["5Q2/1Q6/2b3k1/1q2r1p1/8/8/2PK4/8 w",1],["2R5/q3k3/bpR2p1Q/7r/8/8/K7/N7 w",1],["8/4R3/3Np2k/8/7K/8/4R3/8 w",1],["2R5/1p4k1/5p2/2b3P1/2Qp4/6RK/8/8 w",1],["k7/p7/8/6pN/8/1K1P3Q/Q7/8 w",1],["1R6/5p1b/k6p/8/3p2Q1/8/B7/2K4Q w",1],["7k/2p2P2/8/1R6/8/8/2B5/5K2 w",1],["1q5k/1R5p/8/2K5/5p2/6R1/8/8 w",1],["5k2/4p3/3P4/1K6/8/8/6Q1/6R1 w",1],["6k1/4R3/8/8/1r1R4/8/7B/K7 w",1],["4kB2/1B5R/8/p7/p6p/8/5K2/2R5 w",1],["7B/k7/8/5KP1/4R2p/8/1Q6/8 w",1],["Q7/2k5/8/1bn2p2/b6Q/8/8/1K6 w",1],["1r3k2/8/3R1qQ1/8/K4N2/8/4Q3/8 w",1],["1n5R/1k1pn3/3Q4/3b4/1K6/2B5/5B2/8 w",1],["2k5/3R4/p2rQ3/5K2/P6p/8/3N4/8 w",1],["7r/8/5k1p/8/3R4/1Q1P4/1K2Q3/8 w",2],["5k2/p2Rp3/2Q4p/4K3/8/8/8/6B1 w",2],["8/5N1k/8/8/b4Q2/Q7/K7/8 w",2],["8/8/2BkP3/K2p1Q2/3p4/8/2R5/8 w",2],["8/1Q6/1Rp3k1/6p1/5p2/5K2/8/8 w",2],["6n1/2p2k2/1p2p3/6R1/6p1/8/K2P3Q/8 w",2],["3n2k1/p1p5/pn3Q2/8/8/2R5/3K4/8 w",2],["4B3/8/5kb1/4q2Q/8/8/K2R4/5N2 w",2],["1k6/8/1p1R4/7n/4p1K1/8/3R4/1R6 w",2],["8/6R1/1k6/4K3/2pN4/7R/3R4/8 w",2],["8/k4q1b/8/1R3p2/8/8/6K1/5R2 w",2],["8/2r4k/4Q3/8/2R4K/5R2/8/7B w",2],["8/2r1kP2/8/3K4/1p6/8/5R2/8 w",2],["7k/8/3p2P1/2N2KQ1/8/8/8/8 w",2],["8/k3p2r/3p4/3N4/q1Q5/6K1/8/8 w",2],["2b5/3k2p1/1pR5/8/8/4Q3/2K5/8 w",2],["R5Q1/1nk4q/2b2p2/8/1p6/8/1KR5/3R4 w",2],["r7/R7/1k2BQr1/3P4/p7/2K5/8/8 w",2],["2k5/4R3/3RP3/8/p6K/8/8/8 w",2],["7k/6p1/8/p7/1R4q1/8/8/1B3K2 w",2],["4RR2/8/7k/8/2p5/3R4/8/1K6 w",2],["3n4/4k3/8/5K1p/3R4/8/3R4/8 w",2],["k1n5/p3N3/2R5/6Q1/8/1K6/R7/8 w",2],["2R5/3p2B1/3k4/4Rb2/8/8/1K6/8 w",2],["8/k3pN2/8/3RQ3/6N1/8/1K6/8 w",2],["8/2p5/k1P5/7B/8/7K/4P3/1Q6 w",2],["7k/3p4/8/7b/2R5/6P1/8/5K1R w",2],["8/k2b1p2/8/2K2B1r/N7/8/RR6/8 w",2],["8/k7/p7/1P2Q3/7P/6K1/8/1R6 w",2],["8/3pk3/2R3p1/4p3/6p1/8/3R4/1K3Q2 w",2]]);
+const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},$=i=>document.getElementById(i);
+const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w';
+let robot=true,me=true,s,sel=null,last=null,done=true,busy=false,timer,tick,i=0,left=0,hist={},half=0,past=[],sans=[],clk={w:0,b:0},inc=0,timed=false,since=0;
+try{i=(+localStorage.getItem('pazl')||0)%P.length}catch(e){}
+const say=t=>$('m').textContent=t;
+const fmt=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function spent(){if(!timed||done)return;const n=Date.now();clk[s.w?'w':'b']-=n-since;since=n}
+function clocks(){for(const[id,w]of[['top',!me],['bot',me]]){const e=$(id);e.hidden=!robot;
+e.firstElementChild.textContent=(w===me?'Siz':'Robot')+(w?' (oq)':' (qora)');
+e.lastElementChild.textContent=timed?fmt(clk[w?'w':'b']):'∞';e.className='c'+(!done&&s.w===w?' a':'')}}
+function onTick(){if(done)return;spent();if(timed&&clk[s.w?'w':'b']<=0){
+const other=s.b.flat().filter(p=>p!=='.'&&isW(p)!==s.w&&p.toLowerCase()!=='k').join('').toLowerCase();
+finish(other===''||other==='b'||other==='n'?'Vaqt tugadi. Durang.':(s.w===me?'Vaqtingiz tugadi. Robot yutdi.':'Robotning vaqti tugadi. Siz yutdingiz!'))}clocks()}
+function finish(t){done=true;busy=false;sel=null;clearTimeout(timer);clearInterval(tick);say(t);draw()}
+function reset(){clearTimeout(timer);clearInterval(tick);sel=last=null;busy=false;hist={};half=0;past=[];sans=[];$('pr').hidden=true;$('log').textContent='';say('')}
+function newGame(){reset();robot=true;show();
+const col=$('col').value;me=col==='r'?Math.random()<.5:col==='w';
+const[min,add]=$('tm').value.split('+').map(Number);timed=min>0;inc=add*1000;clk={w:min*60000,b:min*60000};
+s=Object.assign(parse(START),{c:'KQkq'});hist[JSON.stringify(s)]=1;done=false;since=Date.now();tick=setInterval(onTick,200);
+$('t').textContent='';draw();clocks();if(!me)think()}
+function puzzle(){reset();robot=false;show();s=parse(P[i][0]);left=P[i][1];me=s.w;done=false;timed=false;
+try{localStorage.setItem('pazl',i)}catch(e){}
+$('t').textContent=`${i+1}/${P.length} · ${me?'Oqlar':'Qoralar'} yuradi, ${left} yurishda mot qiling`;draw();clocks()}
+function show(){for(const e of document.querySelectorAll('.g'))e.hidden=!robot;for(const e of document.querySelectorAll('.z'))e.hidden=robot}
+function draw(){const d=$('d');d.innerHTML='';const moves=sel?legal(s).filter(m=>m[0]===sel[0]&&m[1]===sel[1]):[],check=inCheck(s.b,s.w);
+for(let k=0;k<64;k++){const n=me?k:63-k,r=n>>3,c=n%8,p=s.b[r][c],e=document.createElement('button');
+const cl=[];if((r+c)%2)cl.push('q');if(sel&&sel[0]===r&&sel[1]===c)cl.push('s');
+if(last&&((last[0]===r&&last[1]===c)||(last[2]===r&&last[3]===c)))cl.push('l');
+if(moves.some(m=>m[2]===r&&m[3]===c))cl.push(p==='.'?'o':'x');
+if(check&&p===(s.w?'K':'k'))cl.push('ch');e.className=cl.join(' ');
+if(p!=='.'){const x=document.createElement('span');x.textContent=G[p.toLowerCase()]+'\uFE0E';x.className=isW(p)?'w':'k';e.appendChild(x)}
+e.setAttribute('aria-label','abcdefgh'[c]+(8-r)+(p==='.'?'':' '+p));e.onclick=()=>tap(r,c);d.appendChild(e)}}
+const sq=(r,c)=>'abcdefgh'[c]+(8-r);
+function note(m){const p=s.b[m[0]][m[1]].toLowerCase();if(p==='k'&&Math.abs(m[3]-m[1])===2)return m[3]>m[1]?'O-O':'O-O-O';
+const cap=s.b[m[2]][m[3]]!=='.'||(p==='p'&&m[1]!==m[3]);
+return(p==='p'?'':G[p]+'\uFE0E')+sq(m[0],m[1])+(cap?'x':'-')+sq(m[2],m[3])+(m[4]?'='+G[m[4]]+'\uFE0E':'')}
+function move(m){spent();if(timed&&clk[s.w?'w':'b']<=0){onTick();return}
+past.push({s,last,half,clk:{...clk},n:sans.length});const pawn=s.b[m[0]][m[1]].toLowerCase()==='p';
+half=(pawn||s.b[m[2]][m[3]]!=='.')?0:half+1;sans.push(note(m));if(timed)clk[s.w?'w':'b']+=inc;s=apply(s,m);last=m;sel=null;
+const key=JSON.stringify(s);hist[key]=(hist[key]||0)+1;past[past.length-1].key=key;
+$('log').textContent=sans.map((x,j)=>(j%2?'':(j/2+1)+'. ')+x).join(' ');$('log').scrollTop=1e6;
+const rest=s.b.flat().filter(p=>!'.Kk'.includes(p)).join('').toLowerCase();say('');
+if(!legal(s).length)return finish(inCheck(s.b,s.w)?(s.w===me?'Mot! Robot yutdi.':'Mot! Siz yutdingiz!'):'Pat. Durang.');
+if(rest===''||rest==='b'||rest==='n')return finish('Mot qilishga dona yetmaydi. Durang.');
+if(hist[key]>2)return finish('Uch marta takrorlandi. Durang.');
+if(half>=100)return finish('50 yurish qoidasi. Durang.');
+if(inCheck(s.b,s.w))say('Shox!');draw();clocks()}
+function think(){busy=true;say("Robot o'ylayapti...");timer=setTimeout(()=>{if(done)return;const m=best(s,+$('lv').value);busy=false;say('');move(m)},350)}
+function tap(r,c){if(done||busy)return;const p=s.b[r][c];
+if(p!=='.'&&isW(p)===s.w){sel=sel&&sel[0]===r&&sel[1]===c?null:[r,c];$('pr').hidden=true;draw();return}
+if(!sel)return;const m=legal(s).find(m=>m[0]===sel[0]&&m[1]===sel[1]&&m[2]===r&&m[3]===c);
+if(!m){sel=null;draw();return}
+if(!robot)return solve(m);
+if(s.b[m[0]][m[1]].toLowerCase()==='p'&&(r===0||r===7)){const box=$('pr');box.innerHTML='';box.hidden=false;
+for(const n of['q','r','b','n']){const b=document.createElement('button');b.textContent=G[n]+'\uFE0E';b.onclick=()=>{box.hidden=true;if(done)return;move([...m,n]);if(!done)think()};box.appendChild(b)}return}
+move(m);if(!done)think()}
+function solve(m){sel=null;const t=apply(s,m);
+if(!forces(t,left)){say("Noto'g'ri, yana urinib ko'ring.");draw();return}
+s=t;last=m;draw();if(isMate(s)){done=true;say('Mot! Barakalla!');return}
+left--;busy=true;say("To'g'ri!");timer=setTimeout(()=>{const a=legal(s),x=a.find(m=>!forces(apply(s,m),1))||a[0];s=apply(s,x);last=x;busy=false;draw()},600)}
+function undo(){if(busy||!past.length||(timed&&done))return;let h;
+do{h=past.pop();if(h.key)hist[h.key]--;s=h.s;last=h.last;half=h.half;sans.length=h.n}while(past.length&&s.w!==me);
+if(done){done=false;since=Date.now();tick=setInterval(onTick,200)}
+sel=null;$('log').textContent=sans.map((x,j)=>(j%2?'':(j/2+1)+'. ')+x).join(' ');say('');draw();clocks();if(s.w!==me)think()}
+$('mr').onclick=newGame;$('mp').onclick=puzzle;$('new').onclick=newGame;$('un').onclick=undo;
+$('rs').onclick=()=>{if(!done)finish('Siz taslim bo\'ldingiz. Robot yutdi.')};
+$('r').onclick=puzzle;$('n').onclick=()=>{i=(i+1)%P.length;puzzle()};
+$('h').onclick=()=>{if(done||busy)return;const m=legal(s).find(m=>forces(apply(s,m),left));if(m){sel=[m[0],m[1]];say('Belgilangan donani yuring.');draw()}};
+/* boshlang'ich ko'rinish: doska tayyor, o'yin Boshlash bosilganda */
+s=parse(START);show();draw();clocks();say("Rang va vaqtni tanlab, «Boshlash» ni bosing.");
+</script></body></html>
